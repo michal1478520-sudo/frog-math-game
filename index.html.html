@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>הרפתקת הצפרדע — 10 עולמות באנימציה 🐸</title>
+  <style>
+    * { box-sizing: border-box; font-family: "Segoe UI", Arial, sans-serif; }
+    body {
+      margin: 0;
+      background: #090d16;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+    }
+    h1 { margin: 4px 0; font-size: 28px; }
+    .subtitle { color: #94a3b8; font-size: 14px; margin-bottom: 12px; }
+    .top-bar {
+      width: 100%;
+      max-width: 860px;
+      background: #111827;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 10px 16px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-weight: bold;
+    }
+    canvas {
+      margin-top: 10px;
+      max-width: 100%;
+      border-radius: 12px;
+      border: 2px solid #334155;
+      background: #0ea5e9;
+    }
+    .feedback {
+      min-height: 44px;
+      max-width: 860px;
+      text-align: center;
+      font-size: 16px;
+      font-weight: bold;
+      margin: 10px 0 6px;
+      color: #e2e8f0;
+    }
+    .question-card {
+      background: #111827;
+      border: 2px solid #334155;
+      border-radius: 12px;
+      padding: 12px 36px;
+      font-size: 36px;
+      font-weight: bold;
+      color: #fde047;
+      margin-bottom: 14px;
+    }
+    .options {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    button.opt-btn {
+      background: #0284c7;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 14px 28px;
+      font-size: 22px;
+      font-weight: bold;
+      cursor: pointer;
+      min-width: 130px;
+      transition: transform 0.1s, background 0.15s;
+    }
+    button.opt-btn:hover:not(:disabled) {
+      background: #0369a1;
+      transform: translateY(-2px);
+    }
+    button.opt-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    button.restart-btn {
+      margin-top: 14px;
+      background: #f43f5e;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 24px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <h1>🐸 הרפתקת הצפרדע — 10 עולמות באנימציה</h1>
+  <div class="subtitle">5 הצלחות בכל אזור מעבירות עולם! 3 טעויות והצפרדע נופלת למים — חוזרים להתחלה.</div>
+
+  <div class="top-bar">
+    <div id="livesText"></div>
+    <div id="progressText"></div>
+    <div id="scoreText"></div>
+  </div>
+
+  <canvas id="gameCanvas" width="850" height="315"></canvas>
+  <div id="feedbackText" class="feedback"></div>
+  <div id="questionText" class="question-card"></div>
+
+  <div class="options">
+    <button class="opt-btn" id="btn0" onclick="chooseOption(0)"></button>
+    <button class="opt-btn" id="btn1" onclick="chooseOption(1)"></button>
+    <button class="opt-btn" id="btn2" onclick="chooseOption(2)"></button>
+  </div>
+
+  <button id="restartBtn" class="restart-btn" onclick="resetGame()">🔄 חזור להתחלה (אזור 1)</button>
+
+  <script>
+    const STEPS_PER_ZONE = 5;
+    const MAX_LIVES = 3;
+    const zones = [
+      { name: "הנחל הירוק", bg: "#0EA5E9", deep: "#0369A1", wave: "#BAE6FD", bank: "#15803D", accent: "#FDE047", badge: "🌿" },
+      { name: "ביצת התמנונים", bg: "#1E1B4B", deep: "#0F0A2E", wave: "#6366F1", bank: "#4C1D95", accent: "#FB7185", badge: "🐙" },
+      { name: "אזור בנות הים", bg: "#06B6D4", deep: "#0E7490", wave: "#CFFAFE", bank: "#F59E0B", accent: "#F472B6", badge: "🧜‍♀️" },
+      { name: "מערת הגחליליות", bg: "#052E16", deep: "#02180B", wave: "#22C55E", bank: "#166534", accent: "#FEF08A", badge: "✨" },
+      { name: "לגונת האלמוגים", bg: "#0284C7", deep: "#1E3A8A", wave: "#7DD3FC", bank: "#EA580C", accent: "#FBBF24", badge: "🪸" },
+      { name: "נהר הלבה הקסום", bg: "#991B1B", deep: "#450A0A", wave: "#FB923C", bank: "#27272A", accent: "#FDE047", badge: "🌋" },
+      { name: "ביצת הערפל הסגולה", bg: "#4A044E", deep: "#220124", wave: "#E879F9", bank: "#701A75", accent: "#FBCFE8", badge: "🌫️" },
+      { name: "מפלי הקשת בענן", bg: "#38BDF8", deep: "#0284C7", wave: "#F0F9FF", bank: "#22C55E", accent: "#FACC15", badge: "🌈" },
+      { name: "מצולות האוצר השקוע", bg: "#115E59", deep: "#042F2E", wave: "#2DD4BF", bank: "#9F1239", accent: "#FBBF24", badge: "💎" },
+      { name: "פסגת הכתר הזהוב", bg: "#312E81", deep: "#1E1B4B", wave: "#A5B4FC", bank: "#B45309", accent: "#FDE047", badge: "👑" }
+    ];
+
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    let zoneIdx = 0, step = 0, lives = MAX_LIVES, score = 0, totalCorrect = 0;
+    let gameOver = false, victory = false, busy = false;
+    let animT = 0, currentQ = null, particles = [];
+    let animOverride = null;
+
+    function randInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function generateQuestion(z) {
+      let a, b, mode;
+      if (z <= 1) { a = randInt(1, 5); b = randInt(2, 6); mode = "mul"; }
+      else if (z <= 3) { a = randInt(3, 8); b = randInt(3, 8); mode = Math.random() < 0.5 ? "mul" : "missing"; }
+      else if (z <= 6) { a = randInt(4, 10); b = randInt(4, 10); mode = ["mul", "missing", "div"][randInt(0, 2)]; }
+      else { a = randInt(6, 12); b = randInt(6, 12); mode = ["mul", "missing", "div"][randInt(0, 2)]; }
+
+      let text, ans;
+      if (mode === "mul") { ans = a * b; text = `${a} × ${b} = ?`; }
+      else if (mode === "missing") { ans = b; text = `${a} × ? = ${a * b}`; }
+      else { ans = b; text = `${a * b} ÷ ${a} = ?`; }
+
+      const opts = new Set([ans]);
+      const offsets = [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 8];
+      while (opts.size < 3) {
+        const cand = ans + offsets[randInt(0, offsets.length - 1)];
+        if (cand > 0 && cand !== ans) opts.add(cand);
+      }
+      return { text, ans, options: Array.from(opts).sort(() => Math.random() - 0.5) };
+    }
+
+    function padX(i) { return 88 + i * 133; }
+
+    function spawnBurst() {
+      const colors = ["#FDE047", "#38BDF8", "#F472B6", "#4ADE80", "#FB923C", "#C084FC"];
+      for (let i = 0; i < 45; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 1.5 + Math.random() * 4.5;
+        particles.push({
+          x: randInt(130, 720), y: randInt(60, 190),
+          vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 1.2,
+          r: randInt(4, 8), color: colors[randInt(0, colors.length - 1)],
+          life: randInt(35, 70)
+        });
+      }
+    }
+
+    function drawZoneCharacters(z) {
+      if (z === 1) {
+        [205, 565].forEach((ox, idx) => {
+          const cy = 86 + 5 * Math.sin(animT + idx * 1.8);
+          ctx.fillStyle = "#9333EA";
+          ctx.strokeStyle = "#3B0764";
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(ox, cy - 4, 21, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#FEF08A";
+          [-8, 8].forEach(dx => {
+            ctx.beginPath(); ctx.arc(ox + dx, cy - 4, 6, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#DC2626";
+            ctx.beginPath(); ctx.arc(ox + dx, cy - 4, 2.5, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#FEF08A";
+          });
+        });
+      } else if (z === 2) {
+        const my = 86 + 6 * Math.sin(animT);
+        ctx.fillStyle = "#EC4899";
+        ctx.beginPath(); ctx.arc(190, my - 10, 12, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(190, my + 2); ctx.lineTo(175 + 10 * Math.sin(animT * 1.6), my + 32); ctx.lineTo(205, my + 2); ctx.fill();
+        const bx = 225 + 8 * Math.cos(animT * 1.5);
+        const by = my - 18 - Math.abs(14 * Math.sin(animT * 1.5));
+        ctx.fillStyle = "#FACC15"; ctx.strokeStyle = "#EA580C"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(bx, by, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      } else if (z === 3) {
+        [160, 320, 500, 670].forEach((gx, idx) => {
+          const x = gx + 14 * Math.sin(animT + idx);
+          const y = 78 + 8 * Math.cos(animT * 1.2 + idx);
+          ctx.fillStyle = "#FEF08A";
+          ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
+        });
+      }
+    }
+
+    function drawFrog(x, y, scale = 1, jumpFactor = 0, celebrate = false) {
+      const s = Math.max(0.3, scale);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(s * (1 - 0.08 * jumpFactor), s * (1 + 0.18 * jumpFactor));
+      if (celebrate) {
+        ctx.strokeStyle = "#FDE047";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, -4, 38 + 5 * Math.sin(animT * 4), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#22C55E"; ctx.strokeStyle = "#052E16"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(0, 2, 28, 18, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#DCFCE7";
+      ctx.beginPath(); ctx.ellipse(0, 5, 15, 10, 0, 0, Math.PI * 2); ctx.fill();
+      [-12, 12].forEach(ex => {
+        ctx.fillStyle = "#FFFFFF"; ctx.strokeStyle = "#052E16"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(ex, -16, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#0F172A";
+        ctx.beginPath(); ctx.arc(ex, -16, 3.5, 0, Math.PI * 2); ctx.fill();
+      });
+      ctx.restore();
+    }
+
+    function render() {
+      const z = zones[zoneIdx];
+      canvas.style.background = z.bg;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = z.bank;
+      ctx.fillRect(0, 0, 850, 36);
+      ctx.fillRect(0, 279, 850, 36);
+
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "bold 16px Segoe UI";
+      ctx.textAlign = "center";
+      ctx.fillText(
+        victory
+          ? "👑🏆 אלוף/ת הנהר! סיימת את כל 10 העולמות בהצלחה! 🏆👑"
+          : `${z.badge} אזור ${zoneIdx + 1}/10: ${z.name} ${z.badge}`,
+        425, 23
+      );
+
+      drawZoneCharacters(zoneIdx);
+
+      const padY = 162;
+      for (let i = 0; i <= STEPS_PER_ZONE; i++) {
+        const cx = padX(i);
+        if (i === STEPS_PER_ZONE) {
+          ctx.fillStyle = "#FDE047"; ctx.strokeStyle = "#CA8A04"; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.ellipse(cx, padY, 44, 30, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.font = "22px Segoe UI";
+          ctx.fillText("🏝️", cx, padY - 34);
+        } else {
+          ctx.fillStyle = i < step ? "#34D399" : "#15803D";
+          ctx.strokeStyle = i === step ? z.accent : "#052E16";
+          ctx.lineWidth = i === step ? 3 : 2;
+          ctx.beginPath(); ctx.ellipse(cx, padY + 2 * Math.sin(animT * 1.2 + i), 40, 20, 0, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#FFFFFF"; ctx.font = "bold 13px Segoe UI";
+          ctx.fillText(String(i + 1), cx, padY + 36);
+        }
+      }
+
+      const fx = animOverride ? animOverride.x : padX(step);
+      const fy = animOverride ? animOverride.y : (padY - 16);
+      const fScale = animOverride ? animOverride.scale : 1;
+      const fJump = animOverride ? animOverride.jump : (victory ? Math.abs(Math.sin(animT * 3)) : 0);
+      drawFrog(fx, fy, fScale, fJump, victory);
+
+      if (victory) {
+        if (Math.random() < 0.16) spawnBurst();
+        particles = particles.filter(p => {
+          p.x += p.vx; p.y += p.vy; p.vy += 0.09; p.life -= 1;
+          if (p.life <= 0) return false;
+          ctx.fillStyle = p.color;
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+          return true;
+        });
+      }
+    }
+
+    function updateUI() {
+      const hearts = "❤️".repeat(lives) + "🖤".repeat(MAX_LIVES - lives);
+      document.getElementById("livesText").textContent = `חיים: ${lives}/${MAX_LIVES} ${hearts}`;
+      document.getElementById("progressText").textContent = `הצלחות באזור: ${step}/${STEPS_PER_ZONE}`;
+      document.getElementById("scoreText").textContent = `אזור ${zoneIdx + 1}/10 | ניקוד: ⭐ ${score}`;
+      document.getElementById("questionText").textContent = victory ? "🏆 ניצחון מלא! 🏆" : currentQ.text;
+
+      const disabled = gameOver || victory || busy;
+      currentQ.options.forEach((opt, i) => {
+        const b = document.getElementById(`btn${i}`);
+        b.textContent = `🍃 ${opt}`;
+        b.disabled = disabled;
+      });
+
+      const rb = document.getElementById("restartBtn");
+      if (gameOver || victory) {
+        rb.style.display = "inline-block";
+        rb.textContent = victory ? "🌟 שחק שוב!" : "🔄 נפסלת! חזור להתחלה (אזור 1)";
+      } else {
+        rb.style.display = "none";
+      }
+    }
+
+    function animateJump(targetStep, done) {
+      const sx = padX(step), ex = padX(targetStep), baseY = 146, frames = 15;
+      let f = 0;
+      function frameStep() {
+        if (f > frames) { animOverride = null; step = targetStep; done(); return; }
+        const t = f / frames;
+        const arc = 4 * t * (1 - t);
+        animOverride = { x: sx + (ex - sx) * t, y: baseY - 54 * arc, scale: 1, jump: arc };
+        render();
+        f += 1;
+        setTimeout(frameStep, 20);
+      }
+      frameStep();
+    }
+
+    function animateFall(done) {
+      const fx = padX(step), startY = 146, frames = 14;
+      let f = 0;
+      function frameStep() {
+        if (f > frames) { animOverride = null; done(); return; }
+        const t = f / frames;
+        animOverride = { x: fx, y: startY + 80 * t, scale: 1 - 0.6 * t, jump: 0 };
+        render();
+        f += 1;
+        setTimeout(frameStep, 35);
+      }
+      frameStep();
+    }
+
+    function chooseOption(idx) {
+      if (gameOver || victory || busy) return;
+      const chosen = currentQ.options[idx];
+      if (chosen === currentQ.ans) {
+        score += 10 * (zoneIdx + 1);
+        totalCorrect += 1;
+        busy = true;
+        updateUI();
+        animateJump(step + 1, () => {
+          busy = false;
+          if (step >= STEPS_PER_ZONE) {
+            if (zoneIdx < zones.length - 1) {
+              zoneIdx += 1; step = 0;
+              document.getElementById("feedbackText").textContent = `${zones[zoneIdx].badge} כל הכבוד! עברת לאזור ${zoneIdx + 1}: ${zones[zoneIdx].name}!`;
+            } else {
+              victory = true;
+              spawnBurst();
+              document.getElementById("feedbackText").textContent = `🎉 סיימת את כל 10 האזורים! ענית נכון על ${totalCorrect} שאלות וצברת ⭐ ${score} נקודות!`;
+              updateUI();
+              return;
+            }
+          } else {
+            document.getElementById("feedbackText").textContent = "🎉 קפיצה מצוינת! המשך כך!";
+          }
+          currentQ = generateQuestion(zoneIdx);
+          updateUI();
+        });
+      } else {
+        lives -= 1;
+        busy = true;
+        updateUI();
+        if (lives <= 0) {
+          animateFall(() => {
+            busy = false; gameOver = true;
+            document.getElementById("feedbackText").textContent = `💦 נגמרו החיים באזור ${zoneIdx + 1} (${zones[zoneIdx].name}). ניקוד: ${score}`;
+            updateUI();
+          });
+        } else {
+          busy = false;
+          document.getElementById("feedbackText").textContent = `💦 פלופ! התשובה הנכונה הייתה ${currentQ.ans}. נותרו עוד ${lives} חיים.`;
+          currentQ = generateQuestion(zoneIdx);
+          updateUI();
+        }
+      }
+    }
+
+    function resetGame() {
+      zoneIdx = 0; step = 0; lives = MAX_LIVES; score = 0; totalCorrect = 0;
+      gameOver = false; victory = false; busy = false; particles = []; animOverride = null;
+      currentQ = generateQuestion(0);
+      document.getElementById("feedbackText").textContent = "ברוך הבא לאזור 1: הנחל הירוק! ענה על 5 שאלות כדי לעבור לאזור הבא.";
+      updateUI();
+    }
+
+    setInterval(() => {
+      animT += 0.08;
+      if (!busy) render();
+    }, 28);
+
+    resetGame();
+  </script>
+</body>
+</html>
